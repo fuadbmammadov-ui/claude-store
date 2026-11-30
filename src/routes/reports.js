@@ -142,6 +142,29 @@ router.get('/daily', asyncHandler(async (req, res) => {
   });
   const totalPurchases = receiptsToday.reduce((s, r) => s + Number(r.quantity) * Number(r.purchasePrice), 0);
 
+  // Satılan malların maya dəyəri — mal və təchizatçı üzrə.
+  const soldItems = await prisma.saleItem.findMany({
+    where: { sale: { createdAt: { gte: from, lte: to }, voided: false } },
+    include: { product: { select: { defaultSupplier: { select: { name: true } } } } },
+  });
+  const costByProduct = {};
+  soldItems.forEach((it) => {
+    const key = it.productId;
+    if (!costByProduct[key]) {
+      costByProduct[key] = {
+        productName: it.productName,
+        supplierName: (it.product && it.product.defaultSupplier && it.product.defaultSupplier.name) || '-',
+        unit: it.unit,
+        qty: 0,
+        cost: 0,
+      };
+    }
+    costByProduct[key].qty += Number(it.quantity);
+    costByProduct[key].cost += Number(it.purchasePrice) * Number(it.quantity);
+  });
+  const soldCostRows = Object.values(costByProduct).sort((a, b) => b.cost - a.cost);
+  const soldCostTotal = soldCostRows.reduce((s, r) => s + r.cost, 0);
+
   // [from, to] above is inclusive end-of-day (23:59:59.999); the shared engine wants a
   // half-open [from, to) range, so give it the start of the next day as the exclusive end.
   const reportTo = new Date(to.getTime() + 1);
@@ -160,6 +183,8 @@ router.get('/daily', asyncHandler(async (req, res) => {
     totals,
     receiptsToday,
     totalPurchases,
+    soldCostRows,
+    soldCostTotal,
     report,
     cashFlow,
     debtSales,

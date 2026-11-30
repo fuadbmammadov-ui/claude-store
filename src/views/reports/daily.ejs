@@ -80,6 +80,29 @@
   </table>
   </div>
 
+  <h5 class="mt-4">Satılan malların maya dəyəri</h5>
+  <div class="row g-3 mb-2">
+    <div class="col-6 col-md-2"><div class="card p-3 text-center"><div class="text-muted small">Toplam maya dəyəri</div><div class="fw-bold"><%= money(soldCostTotal) %> ₼</div></div></div>
+  </div>
+  <div class="table-responsive">
+  <table class="table table-sm bg-white">
+    <thead><tr><th>Mal</th><th>Təchizatçı</th><th>Miqdar</th><th>Maya dəyəri (cəmi)</th></tr></thead>
+    <tbody>
+      <% soldCostRows.forEach(r => { %>
+      <tr>
+        <td><%= r.productName %></td>
+        <td><%= r.supplierName %></td>
+        <td><%= qty(r.qty, r.unit) %> <%= r.unit === 'KG' ? 'kq' : 'ədəd' %></td>
+        <td><%= money(r.cost) %> ₼</td>
+      </tr>
+      <% }) %>
+      <% if (!soldCostRows.length) { %>
+      <tr><td colspan="4" class="text-center text-muted">Bu tarix aralığında satış yoxdur</td></tr>
+      <% } %>
+    </tbody>
+  </table>
+  </div>
+
   <h5 class="mt-4">Mal qəbulları</h5>
   <div class="table-responsive">
   <table class="table table-sm bg-white">

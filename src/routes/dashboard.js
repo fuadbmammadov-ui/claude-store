@@ -12,28 +12,39 @@ function startOfToday() {
   return d;
 }
 
+function startOfTomorrow() {
+  const d = startOfToday();
+  d.setDate(d.getDate() + 1);
+  return d;
+}
+
 router.get('/', asyncHandler(async (req, res) => {
   const from = startOfToday();
+  const tomorrow = startOfTomorrow();
   const now = new Date();
   const year = req.query.year ? Number(req.query.year) : now.getFullYear();
   const month = req.query.month ? Number(req.query.month) : now.getMonth() + 1;
   const monthFrom = new Date(Date.UTC(year, month - 1, 1));
   const monthTo = new Date(Date.UTC(year, month, 1));
 
-  const [cashSales, cardSales, transferSales, debtSales, saleItemsToday, openSession, lowStock] = await Promise.all([
+  const [cashSales, cardSales, transferSales, debtSales, saleItemsToday, openSession, lowStock, todayReport] = await Promise.all([
     prisma.sale.aggregate({ _sum: { paidAmount: true }, _count: true, where: { paymentType: 'CASH', createdAt: { gte: from }, voided: false } }),
     prisma.sale.aggregate({ _sum: { paidAmount: true }, _count: true, where: { paymentType: 'CARD', createdAt: { gte: from }, voided: false } }),
     prisma.sale.aggregate({ _sum: { paidAmount: true }, _count: true, where: { paymentType: 'TRANSFER', createdAt: { gte: from }, voided: false } }),
     prisma.sale.aggregate({ _sum: { totalAmount: true }, _count: true, where: { paymentType: 'DEBT', createdAt: { gte: from }, voided: false } }),
-    prisma.saleItem.findMany({ where: { sale: { createdAt: { gte: from }, voided: false } } }),
+    prisma.saleItem.findMany({ where: { sale: { createdAt: { gte: from }, voided: false } }, include: { sale: { select: { paymentType: true } } } }),
     prisma.cashSession.findFirst({ where: { closedAt: null } }),
     prisma.product.findMany({ where: { active: true, minStock: { not: null } } }),
+    buildReport(prisma, from, tomorrow),
   ]);
 
-  const profitToday = saleItemsToday.reduce(
-    (sum, it) => sum + (Number(it.lineTotal) - Number(it.purchasePrice) * Number(it.quantity)),
-    0
-  );
+  const profitTodayNonDebt = saleItemsToday
+    .filter((it) => it.sale.paymentType !== 'DEBT')
+    .reduce((sum, it) => sum + (Number(it.lineTotal) - Number(it.purchasePrice) * Number(it.quantity)), 0);
+  const profitTodayDebt = saleItemsToday
+    .filter((it) => it.sale.paymentType === 'DEBT')
+    .reduce((sum, it) => sum + (Number(it.lineTotal) - Number(it.purchasePrice) * Number(it.quantity)), 0);
+  const profitToday = profitTodayNonDebt + profitTodayDebt;
 
   const lowStockList = lowStock.filter((p) => Number(p.quantity) <= Number(p.minStock));
 
@@ -71,6 +82,9 @@ router.get('/', asyncHandler(async (req, res) => {
     debtTotal: Number(debtSales._sum.totalAmount || 0),
     debtCount: debtSales._count,
     profitToday,
+    profitTodayNonDebt,
+    profitTodayDebt,
+    todayReport,
     openSession,
     lowStockList,
     year,

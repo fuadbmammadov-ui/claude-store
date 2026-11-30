@@ -39,14 +39,47 @@
     </div>
     <div class="col-6 col-md-2">
       <div class="card p-3 text-center">
-        <div class="text-muted small">Bugünkü qazanc</div>
-        <div class="fs-5 fw-bold text-success"><%= money(profitToday) %> ₼</div>
+        <div class="text-muted small">Bugünkü qazanc (nağd/kart/köçürmə)</div>
+        <div class="fs-5 fw-bold text-success"><%= money(profitTodayNonDebt) %> ₼</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-2">
+      <div class="card p-3 text-center">
+        <div class="text-muted small">Bugünkü qazanc (borc satışından)</div>
+        <div class="fs-5 fw-bold text-warning"><%= money(profitTodayDebt) %> ₼</div>
       </div>
     </div>
     <div class="col-6 col-md-2">
       <div class="card p-3 text-center">
         <div class="text-muted small">Təchizatçı borcumuz</div>
         <div class="fs-5 fw-bold text-danger"><%= money(supplierDebtTotal) %> ₼</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card p-3 text-center">
+        <div class="text-muted small">Bugünkü sabit xərc</div>
+        <div class="fs-5 fw-bold text-danger"><%= money(todayReport.sabitXerc) %> ₼</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card p-3 text-center">
+        <div class="text-muted small">Bugünkü digər xərc</div>
+        <div class="fs-5 fw-bold text-danger"><%= money(todayReport.gundelikXerc) %> ₼</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card p-3 text-center">
+        <div class="text-muted small">Bugünkü ümumi qazanc</div>
+        <div class="fs-5 fw-bold"><%= money(profitToday) %> ₼</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card p-3 text-center border-<%= todayReport.net >= 0 ? 'success' : 'danger' %>">
+        <div class="text-muted small">Bugünkü net mənfəət</div>
+        <div class="fs-5 fw-bold text-<%= todayReport.net >= 0 ? 'success' : 'danger' %>"><%= money(todayReport.net) %> ₼</div>
       </div>
     </div>
   </div>
