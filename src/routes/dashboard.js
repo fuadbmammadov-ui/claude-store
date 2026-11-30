@@ -27,10 +27,9 @@ router.get('/', asyncHandler(async (req, res) => {
   const monthFrom = new Date(Date.UTC(year, month - 1, 1));
   const monthTo = new Date(Date.UTC(year, month, 1));
 
-  const [cashSales, cardSales, transferSales, debtSales, saleItemsToday, debtPaymentsToday, openSession, lowStock, todayReport] = await Promise.all([
+  const [cashSales, cardSales, debtSales, saleItemsToday, debtPaymentsToday, openSession, lowStock, todayReport] = await Promise.all([
     prisma.sale.aggregate({ _sum: { paidAmount: true }, _count: true, where: { paymentType: 'CASH', createdAt: { gte: from }, voided: false } }),
     prisma.sale.aggregate({ _sum: { paidAmount: true }, _count: true, where: { paymentType: 'CARD', createdAt: { gte: from }, voided: false } }),
-    prisma.sale.aggregate({ _sum: { paidAmount: true }, _count: true, where: { paymentType: 'TRANSFER', createdAt: { gte: from }, voided: false } }),
     prisma.sale.aggregate({ _sum: { totalAmount: true }, _count: true, where: { paymentType: 'DEBT', createdAt: { gte: from }, voided: false } }),
     prisma.saleItem.findMany({ where: { sale: { createdAt: { gte: from }, voided: false, paymentType: { not: 'DEBT' } } } }),
     prisma.debtPayment.findMany({ where: { paidAt: { gte: from, lt: tomorrow } }, include: { sale: { include: { items: true } } } }),
@@ -87,8 +86,6 @@ router.get('/', asyncHandler(async (req, res) => {
     cashCount: cashSales._count,
     cardTotal: Number(cardSales._sum.paidAmount || 0),
     cardCount: cardSales._count,
-    transferTotal: Number(transferSales._sum.paidAmount || 0),
-    transferCount: transferSales._count,
     debtTotal: Number(debtSales._sum.totalAmount || 0),
     debtCount: debtSales._count,
     profitToday,
