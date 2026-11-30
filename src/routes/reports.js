@@ -165,6 +165,13 @@ router.get('/daily', asyncHandler(async (req, res) => {
   const soldCostRows = Object.values(costByProduct).sort((a, b) => b.cost - a.cost);
   const soldCostTotal = soldCostRows.reduce((s, r) => s + r.cost, 0);
 
+  const costBySupplier = {};
+  soldCostRows.forEach((r) => {
+    if (!costBySupplier[r.supplierName]) costBySupplier[r.supplierName] = { supplierName: r.supplierName, cost: 0 };
+    costBySupplier[r.supplierName].cost += r.cost;
+  });
+  const soldCostBySupplier = Object.values(costBySupplier).sort((a, b) => b.cost - a.cost);
+
   // [from, to] above is inclusive end-of-day (23:59:59.999); the shared engine wants a
   // half-open [from, to) range, so give it the start of the next day as the exclusive end.
   const reportTo = new Date(to.getTime() + 1);
@@ -185,6 +192,7 @@ router.get('/daily', asyncHandler(async (req, res) => {
     totalPurchases,
     soldCostRows,
     soldCostTotal,
+    soldCostBySupplier,
     report,
     cashFlow,
     debtSales,

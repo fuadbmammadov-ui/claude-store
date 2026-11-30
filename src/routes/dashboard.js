@@ -27,24 +27,34 @@ router.get('/', asyncHandler(async (req, res) => {
   const monthFrom = new Date(Date.UTC(year, month - 1, 1));
   const monthTo = new Date(Date.UTC(year, month, 1));
 
-  const [cashSales, cardSales, transferSales, debtSales, saleItemsToday, openSession, lowStock, todayReport] = await Promise.all([
+  const [cashSales, cardSales, transferSales, debtSales, saleItemsToday, debtPaymentsToday, openSession, lowStock, todayReport] = await Promise.all([
     prisma.sale.aggregate({ _sum: { paidAmount: true }, _count: true, where: { paymentType: 'CASH', createdAt: { gte: from }, voided: false } }),
     prisma.sale.aggregate({ _sum: { paidAmount: true }, _count: true, where: { paymentType: 'CARD', createdAt: { gte: from }, voided: false } }),
     prisma.sale.aggregate({ _sum: { paidAmount: true }, _count: true, where: { paymentType: 'TRANSFER', createdAt: { gte: from }, voided: false } }),
     prisma.sale.aggregate({ _sum: { totalAmount: true }, _count: true, where: { paymentType: 'DEBT', createdAt: { gte: from }, voided: false } }),
-    prisma.saleItem.findMany({ where: { sale: { createdAt: { gte: from }, voided: false } }, include: { sale: { select: { paymentType: true } } } }),
+    prisma.saleItem.findMany({ where: { sale: { createdAt: { gte: from }, voided: false, paymentType: { not: 'DEBT' } } } }),
+    prisma.debtPayment.findMany({ where: { paidAt: { gte: from, lt: tomorrow } }, include: { sale: { include: { items: true } } } }),
     prisma.cashSession.findFirst({ where: { closedAt: null } }),
     prisma.product.findMany({ where: { active: true, minStock: { not: null } } }),
     buildReport(prisma, from, tomorrow),
   ]);
 
+  // Satışdan (borcu saymadan) qazanc — satış günü dərhal ödənildiyi üçün satış gününə bağlanır.
   const profitTodayNonDebt = saleItemsToday
-    .filter((it) => it.sale.paymentType !== 'DEBT')
     .reduce((sum, it) => sum + (Number(it.lineTotal) - Number(it.purchasePrice) * Number(it.quantity)), 0);
-  const profitTodayDebt = saleItemsToday
-    .filter((it) => it.sale.paymentType === 'DEBT')
-    .reduce((sum, it) => sum + (Number(it.lineTotal) - Number(it.purchasePrice) * Number(it.quantity)), 0);
+
+  // Borcdan qazanc — borc satışın günündə deyil, borcun qaytarıldığı gündə tanınır: hər ödənişin
+  // məbləği, həmin satışın marja nisbəti (mənfəət/gəlir) ilə mütənasib şəkildə mənfəətə çevrilir.
+  const profitTodayDebt = debtPaymentsToday.reduce((sum, p) => {
+    const sale = p.sale;
+    if (!sale || sale.voided) return sum;
+    const saleRevenue = sale.items.reduce((s, it) => s + Number(it.lineTotal), 0);
+    const saleProfit = sale.items.reduce((s, it) => s + (Number(it.lineTotal) - Number(it.purchasePrice) * Number(it.quantity)), 0);
+    const ratio = saleRevenue > 0 ? saleProfit / saleRevenue : 0;
+    return sum + Number(p.amount) * ratio;
+  }, 0);
   const profitToday = profitTodayNonDebt + profitTodayDebt;
+  const netToday = profitToday - Number(todayReport.sabitXerc) - Number(todayReport.gundelikXerc);
 
   const lowStockList = lowStock.filter((p) => Number(p.quantity) <= Number(p.minStock));
 
@@ -85,6 +95,7 @@ router.get('/', asyncHandler(async (req, res) => {
     profitTodayNonDebt,
     profitTodayDebt,
     todayReport,
+    netToday,
     openSession,
     lowStockList,
     year,
