@@ -86,7 +86,7 @@ router.get('/', asyncHandler(async (req, res) => {
   const cart = getCart(req);
   const cartCount = Object.keys(cart).length;
 
-  res.render('shop/index', { products, q, category, categories, cartCount });
+  res.render('shop/index', { products, q, category, categories, cartCount, activeNav: 'home' });
 }));
 
 router.get('/product/:id', asyncHandler(async (req, res) => {
@@ -106,13 +106,15 @@ router.post('/cart/add', asyncHandler(async (req, res) => {
     const current = Number(cart[productId]) || 0;
     cart[productId] = current + addQty;
   }
-  res.redirect(req.body.returnTo || '/shop');
+  const returnTo = req.body.returnTo || '/shop';
+  const sep = returnTo.includes('?') ? '&' : '?';
+  res.redirect(product ? `${returnTo}${sep}added=1` : returnTo);
 }));
 
 router.get('/cart', asyncHandler(async (req, res) => {
   const cart = getCart(req);
   const { lines, total } = await resolveCart(cart);
-  res.render('shop/cart', { lines, total, cartCount: lines.length });
+  res.render('shop/cart', { lines, total, cartCount: lines.length, activeNav: 'cart' });
 }));
 
 router.post('/cart/update', asyncHandler(async (req, res) => {

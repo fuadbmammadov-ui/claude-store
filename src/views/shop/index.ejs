@@ -1,10 +1,10 @@
 <%- include('partials/head', { title: 'Mağaza' }) %>
 
 <div class="container py-3">
-  <form class="shop-search mb-3" method="get" action="/shop">
+  <form class="shop-search mb-3" method="get" action="/shop" id="shopSearchForm">
     <div class="input-group">
       <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
-      <input type="text" name="q" value="<%= q %>" class="form-control border-start-0" placeholder="Məhsul axtar...">
+      <input type="search" name="q" value="<%= q %>" class="form-control border-start-0" placeholder="Məhsul axtar..." id="shopSearchInput">
       <button type="submit" class="btn btn-outline-secondary">Axtar</button>
     </div>
   </form>
@@ -17,6 +17,23 @@
     <% }) %>
   </div>
   <% } %>
+
+  <% if (!q && !category) { %>
+  <section class="shop-hero mb-4">
+    <h1>Kənddən birbaşa süfrənizə</h1>
+    <p>Təbii, təzə və dadlı kənd məhsulları. Sifariş verin, çatdırırıq.</p>
+    <div class="shop-hero-badges">
+      <span class="shop-hero-badge">🥛 Təzə süd</span>
+      <span class="shop-hero-badge">🧀 Ev pendiri</span>
+      <span class="shop-hero-badge">🍯 Təbii bal</span>
+      <span class="shop-hero-badge">🍞 Təndir çörəyi</span>
+    </div>
+  </section>
+  <% } %>
+
+  <h2 class="shop-section-title mb-3">
+    <% if (q) { %>"<%= q %>" üçün nəticələr (<%= products.length %>)<% } else { %><%= category || 'Bütün məhsullar' %><% } %>
+  </h2>
 
   <% if (!products.length) { %>
   <div class="text-center text-muted py-5">
@@ -32,10 +49,11 @@
         <% if (p.imageUrl) { %>
         <img src="<%= p.imageUrl %>" alt="<%= p.name %>" class="shop-card-img" onerror="this.closest('.shop-card').querySelector('.shop-card-img-link').classList.add('no-img'); this.remove();">
         <% } else { %>
-        <div class="shop-card-img shop-card-img-placeholder"><i class="bi bi-image"></i></div>
+        <div class="shop-card-img shop-card-img-placeholder"><i class="bi bi-basket2"></i></div>
         <% } %>
       </a>
       <div class="shop-card-body">
+        <% if (p.category) { %><div class="shop-card-cat"><%= p.category %></div><% } %>
         <a href="/shop/product/<%= p.id %>" class="shop-card-title"><%= p.name %></a>
         <div class="shop-card-price"><%= money(p.salePrice) %> ₼<% if (p.unit === 'KG') { %> <span class="text-muted small">/ kq</span><% } %></div>
         <form method="post" action="/shop/cart/add" class="mt-2">
